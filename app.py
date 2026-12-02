@@ -38,7 +38,6 @@ BLEU_CLAIR = "#A7D8F0"
 BLEU_TRES_CLAIR = "#D9EFFA"
 
 VARIABLE_CIBLE = "AMPUT"
-
 SEUIL_DECISION = 0.50
 
 VARIABLES_NUMERIQUES = [
@@ -48,7 +47,6 @@ VARIABLES_NUMERIQUES = [
     "GLYCEMIE(g/l)"
 ]
 
-# Les 11 variables explicatives retenues
 VARIABLES_FORMULAIRE = [
     "AGE",
     "SEXE",
@@ -63,7 +61,6 @@ VARIABLES_FORMULAIRE = [
     "GLYCEMIE(g/l)"
 ]
 
-# Les 16 colonnes exactes utilisées pendant la modélisation
 COLONNES_ATTENDUES = [
     "AGE",
     "SEXE",
@@ -267,21 +264,10 @@ hr {{
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 
-CHEMIN_MODELE = os.path.join(
-    DOSSIER, "modele_rf_opt.pkl"
-)
-
-CHEMIN_SCALER = os.path.join(
-    DOSSIER, "robust_scaler_rf.pkl"
-)
-
-CHEMIN_COLONNES = os.path.join(
-    DOSSIER, "colonnes_modele_rf.pkl"
-)
-
-CHEMIN_BASE = os.path.join(
-    DOSSIER, "BASE_PROP2.xlsx"
-)
+CHEMIN_MODELE = os.path.join(DOSSIER, "modele_rf_opt.pkl")
+CHEMIN_SCALER = os.path.join(DOSSIER, "robust_scaler_rf.pkl")
+CHEMIN_COLONNES = os.path.join(DOSSIER, "colonnes_modele_rf.pkl")
+CHEMIN_BASE = os.path.join(DOSSIER, "BASE_PROP2.xlsx")
 
 
 @st.cache_resource
@@ -305,21 +291,17 @@ def charger_base():
 
 
 try:
-
     modele = charger_modele()
     scaler = charger_scaler()
     COLONNES_MODELE = list(charger_colonnes())
     base = charger_base()
 
 except Exception as erreur:
-
     st.error(
-        "Chargement impossible. Vérifie que les fichiers suivants "
-        "sont présents dans le même dossier que application.py : "
+        "Chargement impossible. Vérifie la présence des fichiers : "
         "modele_rf_opt.pkl, robust_scaler_rf.pkl, "
         "colonnes_modele_rf.pkl et BASE_PROP2.xlsx."
     )
-
     st.code(str(erreur))
     st.stop()
 
@@ -346,33 +328,22 @@ INDICE_CLASSE_OUI = classes_modele.index(1)
 INDICE_CLASSE_NON = classes_modele.index(0)
 
 if COLONNES_MODELE != COLONNES_ATTENDUES:
-
     st.error(
-        "Les colonnes enregistrées ne correspondent pas aux 16 "
-        "colonnes attendues pour le nouveau modèle."
+        "Les colonnes enregistrées ne correspondent pas aux "
+        "16 colonnes attendues."
     )
-
     st.write("Colonnes enregistrées :", COLONNES_MODELE)
     st.stop()
 
 if not all(col in base.columns for col in VARIABLES_FORMULAIRE):
-
-    st.error(
-        "Certaines variables nécessaires sont absentes de BASE_PROP2.xlsx."
-    )
-
+    st.error("Certaines variables sont absentes de BASE_PROP2.xlsx.")
     st.write(
         "Variables manquantes :",
-        [
-            col for col in VARIABLES_FORMULAIRE
-            if col not in base.columns
-        ]
+        [col for col in VARIABLES_FORMULAIRE if col not in base.columns]
     )
-
     st.stop()
 
 if not hasattr(scaler, "transform"):
-
     st.error("Le scaler chargé n'est pas valide.")
     st.stop()
 
@@ -407,10 +378,8 @@ VARIABLES_DESC_QUAL = [
 # ============================================================
 
 def normaliser_texte(valeur):
-
     if pd.isna(valeur):
         return ""
-
     return str(valeur).strip().upper()
 
 
@@ -419,7 +388,6 @@ def encoder_binaire(valeur, variable):
     valeur = normaliser_texte(valeur)
 
     if variable == "SEXE":
-
         correspondances = {
             "MASCULIN": 1,
             "HOMME": 1,
@@ -429,9 +397,7 @@ def encoder_binaire(valeur, variable):
             "FEMME": 0,
             "F": 0
         }
-
     else:
-
         correspondances = {
             "OUI": 1,
             "YES": 1,
@@ -459,15 +425,12 @@ def preparer_donnees_modele(donnees_brutes):
         columns=COLONNES_MODELE
     )
 
-    # Variables quantitatives
     for variable in VARIABLES_NUMERIQUES:
-
         X[variable] = pd.to_numeric(
             donnees[variable],
             errors="coerce"
         )
 
-    # Variables binaires
     variables_binaires = [
         "SEXE",
         "ARTERIOPATHIE",
@@ -477,39 +440,29 @@ def preparer_donnees_modele(donnees_brutes):
     ]
 
     for variable in variables_binaires:
-
         X[variable] = donnees[variable].apply(
             lambda valeur: encoder_binaire(valeur, variable)
         )
 
-    # Encodage du type de lésion
     for modalite in MODALITES_LESION:
-
         colonne = f"TYPE_LESION_{modalite}"
-
         X[colonne] = donnees["TYPE_LESION"].apply(
             lambda valeur: int(
                 normaliser_texte(valeur) == modalite
             )
         )
 
-    # Encodage du grade Texas
     for modalite in MODALITES_TEXAS:
-
         colonne = f"TEXAS_GRADE_{modalite}"
-
         X[colonne] = donnees["TEXAS_GRADE"].apply(
             lambda valeur: int(
                 normaliser_texte(valeur) == modalite
             )
         )
 
-    # Respect de l'ordre des colonnes de l'entraînement
     X = X[COLONNES_MODELE].astype(float)
 
-    # Vérification des valeurs manquantes
     if X.isna().any().any():
-
         variables_manquantes = X.columns[
             X.isna().any()
         ].tolist()
@@ -519,7 +472,6 @@ def preparer_donnees_modele(donnees_brutes):
             + ", ".join(variables_manquantes)
         )
 
-    # Transformation des variables quantitatives
     X.loc[:, VARIABLES_NUMERIQUES] = scaler.transform(
         X[VARIABLES_NUMERIQUES]
     )
@@ -528,9 +480,7 @@ def preparer_donnees_modele(donnees_brutes):
 
 
 def preparer_patient(donnees_patient):
-
     patient_brut = pd.DataFrame([donnees_patient])
-
     return preparer_donnees_modele(patient_brut)
 
 
@@ -549,13 +499,9 @@ def extraire_shap_classe(
         shap_values = shap_values.values
 
     if isinstance(shap_values, list):
-
-        valeurs = np.asarray(
-            shap_values[indice_classe]
-        )
+        valeurs = np.asarray(shap_values[indice_classe])
 
     else:
-
         valeurs = np.asarray(shap_values)
 
         if valeurs.ndim == 3:
@@ -564,18 +510,15 @@ def extraire_shap_classe(
                 valeurs.shape[0] == n_observations
                 and valeurs.shape[1] == n_variables
             ):
-
                 valeurs = valeurs[:, :, indice_classe]
 
             elif (
                 valeurs.shape[0] == n_observations
                 and valeurs.shape[2] == n_variables
             ):
-
                 valeurs = valeurs[:, indice_classe, :]
 
             else:
-
                 raise ValueError(
                     f"Format SHAP non reconnu : {valeurs.shape}"
                 )
@@ -584,7 +527,6 @@ def extraire_shap_classe(
         valeurs = valeurs.reshape(1, -1)
 
     if valeurs.shape != (n_observations, n_variables):
-
         raise ValueError(
             f"Dimensions SHAP incorrectes : {valeurs.shape}"
         )
@@ -677,7 +619,6 @@ if page == "Accueil":
     col1, col2 = st.columns(2)
 
     with col1:
-
         st.markdown(
             """
             <div class="accueil-section">
@@ -698,7 +639,6 @@ if page == "Accueil":
         )
 
     with col2:
-
         st.markdown(
             """
             <div class="accueil-section">
@@ -739,9 +679,7 @@ elif page == "Analyse descriptive":
 
     st.markdown("---")
 
-    # --------------------------------------------------------
     # 11.1 Structure de la base
-    # --------------------------------------------------------
 
     st.subheader("1. Structure de la base")
 
@@ -764,9 +702,7 @@ elif page == "Analyse descriptive":
         use_container_width=True
     )
 
-    # --------------------------------------------------------
     # 11.2 Valeurs manquantes
-    # --------------------------------------------------------
 
     st.markdown("---")
 
@@ -794,20 +730,13 @@ elif page == "Analyse descriptive":
     total_manquants = int(manquants.sum())
 
     if total_manquants == 0:
-
-        st.success(
-            "Aucune valeur manquante dans la base chargée."
-        )
-
+        st.success("Aucune valeur manquante dans la base chargée.")
     else:
-
         st.warning(
             f"La base contient {total_manquants} valeur(s) manquante(s)."
         )
 
-    # --------------------------------------------------------
     # 11.3 Statistiques descriptives
-    # --------------------------------------------------------
 
     st.markdown("---")
 
@@ -827,14 +756,11 @@ elif page == "Analyse descriptive":
         )
 
     else:
-
         st.warning(
             "Aucune variable quantitative n'est présente dans la base."
         )
 
-    # --------------------------------------------------------
     # 11.4 Graphiques quantitatifs
-    # --------------------------------------------------------
 
     st.markdown("---")
 
@@ -868,7 +794,6 @@ elif page == "Analyse descriptive":
             )
 
             ax.set_ylabel("Effectif")
-
             ax.set_title(
                 f"Distribution : {variable_quantitative}"
             )
@@ -887,14 +812,10 @@ elif page == "Analyse descriptive":
             )
 
         plt.tight_layout()
-
         st.pyplot(fig)
-
         plt.close(fig)
 
-    # --------------------------------------------------------
     # 11.5 Graphiques qualitatifs
-    # --------------------------------------------------------
 
     st.markdown("---")
 
@@ -940,7 +861,6 @@ elif page == "Analyse descriptive":
             barres.patches,
             pourcentages
         ):
-
             ax.text(
                 barre.get_x() + barre.get_width() / 2,
                 barre.get_height() + decalage,
@@ -953,14 +873,10 @@ elif page == "Analyse descriptive":
         ax.set_ylim(0, effectifs.max() * 1.18)
 
         plt.tight_layout()
-
         st.pyplot(fig)
-
         plt.close(fig)
 
-    # --------------------------------------------------------
     # 11.6 Répartition de l'amputation
-    # --------------------------------------------------------
 
     st.markdown("---")
 
@@ -1009,20 +925,13 @@ elif page == "Analyse descriptive":
         )
 
         plt.tight_layout()
-
         st.pyplot(fig)
-
         plt.close(fig)
 
     else:
+        st.warning("La variable AMPUT est absente de la base.")
 
-        st.warning(
-            "La variable AMPUT est absente de la base."
-        )
-
-    # --------------------------------------------------------
     # 11.7 Analyse bivariée
-    # --------------------------------------------------------
 
     st.markdown("---")
 
@@ -1035,9 +944,7 @@ elif page == "Analyse descriptive":
 
     if VARIABLE_CIBLE not in base.columns:
 
-        st.warning(
-            "La variable AMPUT est absente de la base."
-        )
+        st.warning("La variable AMPUT est absente de la base.")
 
     else:
 
@@ -1055,7 +962,6 @@ elif page == "Analyse descriptive":
             subset=[VARIABLE_CIBLE]
         ).copy()
 
-        # Harmonisation du statut AMPUT pour les tests
         base_bivariee["_AMPUT_LABEL"] = (
             base_bivariee[VARIABLE_CIBLE]
             .apply(normaliser_texte)
@@ -1152,9 +1058,7 @@ elif page == "Analyse descriptive":
                     )
 
                     plt.tight_layout()
-
                     st.pyplot(fig)
-
                     plt.close(fig)
 
                 if (
@@ -1202,13 +1106,10 @@ elif page == "Analyse descriptive":
                     )
 
                     if p_value < 0.05:
-
                         st.success(
                             "Association statistique détectée au seuil de 5 %."
                         )
-
                     else:
-
                         st.info(
                             "Association non significative au seuil de 5 %."
                         )
@@ -1219,14 +1120,12 @@ elif page == "Analyse descriptive":
                     )
 
                 else:
-
                     st.warning(
                         "Le test nécessite au moins deux modalités "
                         "par variable."
                     )
 
             else:
-
                 st.info(
                     "Aucune variable qualitative disponible pour ce test."
                 )
@@ -1260,10 +1159,7 @@ elif page == "Analyse descriptive":
                     variable_bivariee
                 ]
 
-                if (
-                    len(valeurs_non) > 0
-                    and len(valeurs_oui) > 0
-                ):
+                if len(valeurs_non) > 0 and len(valeurs_oui) > 0:
 
                     resultat_test = mannwhitneyu(
                         valeurs_non,
@@ -1291,6 +1187,7 @@ elif page == "Analyse descriptive":
                     fig, ax = plt.subplots(figsize=(7.5, 3.8))
 
                     graphique_biv = donnees_test.copy()
+
                     graphique_biv["_AMPUT_LABEL"] = pd.Categorical(
                         graphique_biv["_AMPUT_LABEL"],
                         categories=["NON", "OUI"],
@@ -1312,33 +1209,26 @@ elif page == "Analyse descriptive":
                     )
 
                     plt.tight_layout()
-
                     st.pyplot(fig)
-
                     plt.close(fig)
 
                     if resultat_test.pvalue < 0.05:
-
                         st.success(
                             "Différence statistiquement significative "
                             "au seuil de 5 %."
                         )
-
                     else:
-
                         st.info(
                             "Différence non significative au seuil de 5 %."
                         )
 
                 else:
-
                     st.warning(
                         "Les deux groupes NON et OUI doivent contenir "
                         "des observations."
                     )
 
             else:
-
                 st.info(
                     "Aucune variable quantitative disponible pour ce test."
                 )
@@ -1445,9 +1335,7 @@ elif page == "Modélisation prédictive":
         )
 
         plt.tight_layout()
-
         st.pyplot(fig)
-
         plt.close(fig)
 
         st.info(
@@ -1469,9 +1357,7 @@ elif page == "Modélisation prédictive":
 
     with onglet_shap:
 
-        st.subheader(
-            "Interprétabilité globale avec SHAP"
-        )
+        st.subheader("Interprétabilité globale avec SHAP")
 
         st.write(
             "SHAP permet d'évaluer la contribution des variables "
@@ -1523,7 +1409,7 @@ elif page == "Modélisation prédictive":
 
                     ordre = np.argsort(importance)
 
-                    fig, ax = plt.subplots(figsize=(8.5, 5.2))
+                    fig, ax = plt.subplots(figsize=(10, 7))
 
                     ax.barh(
                         np.array(X_shap.columns)[ordre],
@@ -1531,20 +1417,14 @@ elif page == "Modélisation prédictive":
                         color=BLEU_FONCE
                     )
 
-                    ax.set_xlabel(
-                        "Importance SHAP moyenne"
-                    )
-
+                    ax.set_xlabel("Importance SHAP moyenne")
                     ax.set_ylabel("")
-
                     ax.set_title(
                         "Importance des variables — Random Forest optimisé"
                     )
 
                     plt.tight_layout()
-
                     st.pyplot(fig)
-
                     plt.close(fig)
 
                     st.caption(
@@ -1556,15 +1436,12 @@ elif page == "Modélisation prédictive":
             except ImportError:
 
                 st.error(
-                    "SHAP n'est pas installé. Exécute : pip install shap"
+                    "SHAP n'est pas installé. Ajoute shap dans requirements.txt."
                 )
 
             except Exception as erreur:
 
-                st.error(
-                    "Le calcul SHAP global a échoué."
-                )
-
+                st.error("Le calcul SHAP global a échoué.")
                 st.code(str(erreur))
 
     # ========================================================
@@ -1576,7 +1453,7 @@ elif page == "Modélisation prédictive":
         st.subheader("Prédiction individuelle")
 
         st.write(
-            "Renseigne les  caractéristiques du patient, "
+            "Renseigne les caractéristiques du patient, "
             "puis clique sur le bouton Prédire."
         )
 
@@ -1584,13 +1461,10 @@ elif page == "Modélisation prédictive":
 
         with st.form("formulaire_patient"):
 
-            st.markdown(
-                "#### Caractéristiques du patient"
-            )
+            st.markdown("#### Caractéristiques du patient")
 
             col1, col2 = st.columns(2)
 
-            # Âge
             with col1:
 
                 valeurs_age = pd.to_numeric(
@@ -1612,7 +1486,6 @@ elif page == "Modélisation prédictive":
                     step=1.0
                 )
 
-            # Sexe
             with col2:
 
                 donnees_patient["SEXE"] = st.selectbox(
@@ -1620,7 +1493,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_SEXE
                 )
 
-            # Grade Texas
             with col1:
 
                 donnees_patient["TEXAS_GRADE"] = st.selectbox(
@@ -1628,7 +1500,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_TEXAS
                 )
 
-            # Type de lésion
             with col2:
 
                 donnees_patient["TYPE_LESION"] = st.selectbox(
@@ -1636,7 +1507,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_LESION
                 )
 
-            # Artériopathie
             with col1:
 
                 donnees_patient["ARTERIOPATHIE"] = st.selectbox(
@@ -1644,7 +1514,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_OUI_NON
                 )
 
-            # HTA
             with col2:
 
                 donnees_patient["HTA"] = st.selectbox(
@@ -1652,7 +1521,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_OUI_NON
                 )
 
-            # Clairance
             with col1:
 
                 valeurs_clairance = pd.to_numeric(
@@ -1673,7 +1541,6 @@ elif page == "Modélisation prédictive":
                     step=1.0
                 )
 
-            # Durée d'évolution
             with col2:
 
                 valeurs_duree = pd.to_numeric(
@@ -1696,7 +1563,6 @@ elif page == "Modélisation prédictive":
                     )
                 )
 
-            # AVC
             with col1:
 
                 donnees_patient["AVC"] = st.selectbox(
@@ -1704,7 +1570,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_OUI_NON
                 )
 
-            # Infection
             with col2:
 
                 donnees_patient["INFECTION"] = st.selectbox(
@@ -1712,7 +1577,6 @@ elif page == "Modélisation prédictive":
                     MODALITES_OUI_NON
                 )
 
-            # Glycémie
             with col1:
 
                 valeurs_glycemie = pd.to_numeric(
@@ -1749,10 +1613,6 @@ elif page == "Modélisation prédictive":
                     donnees_patient
                 )
 
-                # --------------------------------------------
-                # PRÉDICTION AVEC UN SEUIL DE 50 %
-                # --------------------------------------------
-
                 probabilites = modele.predict_proba(
                     patient_modele
                 )[0]
@@ -1767,7 +1627,6 @@ elif page == "Modélisation prédictive":
                     else 0
                 )
 
-                # Probabilité correspondant à la classe prédite
                 if prediction == 1:
 
                     pourcentage_classe_predite = (
@@ -1798,9 +1657,7 @@ elif page == "Modélisation prédictive":
 
                 st.markdown("---")
 
-                st.subheader(
-                    "Résultat de la prédiction"
-                )
+                st.subheader("Résultat de la prédiction")
 
                 st.markdown(
                     f"""
@@ -1843,9 +1700,7 @@ elif page == "Modélisation prédictive":
                     "certitude ni d'un diagnostic médical."
                 )
 
-                with st.expander(
-                    "Caractéristiques saisies"
-                ):
+                with st.expander("Caractéristiques saisies"):
 
                     st.dataframe(
                         pd.DataFrame(
@@ -1857,7 +1712,7 @@ elif page == "Modélisation prédictive":
                     )
 
                 # --------------------------------------------
-                # SHAP INDIVIDUEL
+                # SHAP INDIVIDUEL : LES 16 VARIABLES
                 # --------------------------------------------
 
                 st.markdown("---")
@@ -1925,9 +1780,8 @@ elif page == "Modélisation prédictive":
                         ascending=False
                     )
 
-                    contributions_top = (
-                        contributions.head().copy()
-                    )
+                    # CORRECTION : AFFICHER LES 16 VARIABLES
+                    contributions_top = contributions.copy()
 
                     ordre = contributions_top.sort_values(
                         "Contribution SHAP"
@@ -1968,8 +1822,9 @@ elif page == "Modélisation prédictive":
                         for valeur in ordre["Contribution SHAP"]
                     ]
 
+                    # Graphique agrandi pour afficher les 16 variables
                     fig, ax = plt.subplots(
-                        figsize=(10, 5.5)
+                        figsize=(12, 8)
                     )
 
                     ax.barh(
@@ -1991,7 +1846,7 @@ elif page == "Modélisation prédictive":
                     ax.set_ylabel("")
 
                     ax.set_title(
-                        "Variables les plus contributives — Random Forest"
+                        "Contributions des 16 variables — Random Forest"
                     )
 
                     ax.tick_params(
@@ -2004,6 +1859,13 @@ elif page == "Modélisation prédictive":
                     st.pyplot(fig)
 
                     plt.close(fig)
+
+                    # Vérification du nombre de variables affichées
+                    st.caption(
+                        f"Nombre de variables affichées : "
+                        f"{len(contributions_top)} sur "
+                        f"{len(COLONNES_MODELE)}."
+                    )
 
                     st.caption(
                         "Les contributions positives orientent la "
