@@ -1475,8 +1475,7 @@ elif page == "Modélisation prédictive":
 
         st.write(
             "SHAP permet d'évaluer la contribution des variables "
-            "aux prédictions du Random Forest, notamment pour "
-            "la classe OUI (amputation)."
+            "aux prédictions du Random Forest."
         )
 
         if st.button(
@@ -1577,7 +1576,7 @@ elif page == "Modélisation prédictive":
         st.subheader("Prédiction individuelle")
 
         st.write(
-            "Renseigne les onze caractéristiques du patient, "
+            "Renseigne les  caractéristiques du patient, "
             "puis clique sur le bouton Prédire."
         )
 
@@ -1927,7 +1926,7 @@ elif page == "Modélisation prédictive":
                     )
 
                     contributions_top = (
-                        contributions.head(10).copy()
+                        contributions.head().copy()
                     )
 
                     ordre = contributions_top.sort_values(
